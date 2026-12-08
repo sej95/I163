@@ -34,20 +34,12 @@
       "destination": "/index.html"
     },
     {
-      "source": "/api/gdstudio/:path*",
-      "destination": "https://music-api.gdstudio.xyz/:path*"
-    },
-    {
-      "source": "/api/haitangw/:path*",
-      "destination": "https://musicapi.haitangw.net/:path*"
-    },
-    {
       "source": "/api/netease/:path*",
-      "destination": "https://your-netease-api.example.com/:path*"
+      "destination": "https://apis.netstart.cn/music/:path*"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://your-netease-api.example.com/:path*"
+      "destination": "https://apis.netstart.cn/music/:path*"
     },
     {
       "source": "/api/ttml/:ttmlurl*",
