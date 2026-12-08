@@ -141,7 +141,7 @@ if ("serviceWorker" in navigator) {
       });
     } else {
       console.info("站点资源有更新，请刷新以应用更新");
-      $notification.create({
+      /* $notification.create({
         title: "🎉 有更新啦",
         content: "检测到网站内资源有更新，是否刷新网站以应用更新？",
         meta: "当前版本 v " + (packageJson.version || "1.0.0"),
@@ -164,7 +164,7 @@ if ("serviceWorker" in navigator) {
             duration: 6,
           });
         },
-      });
+      }); */
     }
   });
 }
