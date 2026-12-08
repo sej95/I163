@@ -153,17 +153,13 @@ const getNormalSongUrl = async (id, status, playNow) => {
   try {
     const settings = siteSettings();
     const res = await getSongUrl(id, settings.songLevel);
-    // 兼容官方数组格式 (/song/url/v1) 与单对象/顶层格式
-    const songItem = Array.isArray(res?.data) ? res.data[0] : res?.data;
-    const rawUrl = songItem?.url || res?.url;
-    if (!rawUrl) return null;
-    // 仅当接口明确返回 freeTrialInfo（试听片段）时才判定需要解灰
-    const hasFreeTrial =
-      songItem?.freeTrialInfo !== null && songItem?.freeTrialInfo !== undefined;
-    if (hasFreeTrial && songItem?.freeTrialInfo !== "unblock") {
+    // 检查是否有有效的响应数据
+    if (!res?.data?.[0]?.url) return null;
+    // 检查是否只能试听
+    if (res.data?.[0]?.freeTrialInfo !== "unblock") { 
       status.playUseOtherSource = true;
     }
-    if (hasFreeTrial && settings.useUnmServer) {
+    if (Boolean(res.data?.[0]?.freeTrialInfo) && settings.useUnmServer) {
       // 调用解灰
       const unblockUrl = await getFromUnblockMusic({ id }, status, playNow);
       if (unblockUrl) {
@@ -173,15 +169,15 @@ const getNormalSongUrl = async (id, status, playNow) => {
         return null;
       }
     }
-    // 返回歌曲地址，非 Electron 端将 http 转换为 https 避免混合内容被拦截
-    const url = !checkPlatform.electron() ? rawUrl.replace(/^http:/, "https:") : rawUrl;
+    // 返回歌曲地址，将 http 转换为 https
+    const url = res.data[0].url.replace(/^http:/, "https:");
     // 更改状态
     if (playNow && url) status.playState = true;
     status.playUseOtherSource = false;
     return url;
   } catch (error) {
-    // 主接口请求异常时返回 null，以便 initPlayer 继续走 getFromUnblockMusic 回退
-    console.error("获取歌曲地址遇到错误：", error);
+    status.playLoading = false;
+    console.error("获取歌曲地址遇到错误：" + error);
     return null;
   }
 };
@@ -199,17 +195,17 @@ const getFromUnblockMusic = async (data, status, playNow) => {
     // 调用解灰
     let musicUrl = null;
     try {
-      const settings = siteSettings();
-      let response = await getMusicNumUrlNew(data.id, settings.customMusicSource);
+      let response = await getMusicNumUrlNew(data.id);
       console.log(response);
       if (response?.code === 200 && response?.data) {
-        musicUrl = response.data.proxyUrl || response.data.url || null;
-      } else if (response?.url) {
-        musicUrl = response.url;
+        musicUrl =
+          typeof response.data === "string"
+            ? response.data
+            : response.data.proxyUrl || response.data.url;
       }
     } catch (error) {
       console.log("getMusicNumUrl失败：", error);
-    };
+    }
     console.log(musicUrl);
     if (musicUrl) {
       // 将 http 替换为 https
@@ -251,7 +247,7 @@ export const createPlayer = async (src, autoPlay = true) => {
     // 获取播放链接（非电台及云盘歌曲）
     const songUrl =
       useMusicCache && playMode !== "dj" && !playSongData.pc ? await getBlobUrlFromUrl(src) : src;
-    let processedUrl = songUrl;
+    const processedUrl = songUrl;
     console.log("播放地址：", processedUrl);
     // 初始化播放器
     if (player) soundStop();
@@ -263,11 +259,10 @@ export const createPlayer = async (src, autoPlay = true) => {
       volume: status.playVolume,
       rate: status.playRate,
     });
-    // 仅在 Electron 端启用频谱分析时设置跨域，避免 Web 端第三方音频 CDN 无 CORS 头导致无法播放
+    // 允许跨域
     const audioDom = player._sounds[0]._node;
-    if (checkPlatform.electron()) {
-      audioDom.crossOrigin = "anonymous";
-    }
+    // 设置跨域访问策略
+    audioDom.crossOrigin = "anonymous";
     // 写入播放历史
     if (playMode !== "dj") music.setPlayHistory(playSongData);
     // 生成音乐频谱

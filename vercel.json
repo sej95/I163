@@ -35,11 +35,11 @@
     },
     {
       "source": "/api/netease/:path*",
-      "destination": "https://apis.netstart.cn/music/:path*"
+      "destination": "https://api-net163.vercel.app/:path*"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://apis.netstart.cn/music/:path*"
+      "destination": "https://api-net163.vercel.app/:path*"
     },
     {
       "source": "/api/ttml/:ttmlurl*",
