@@ -1,5 +1,13 @@
+import rawAxios from "axios";
 import axios from "@/utils/request";
 import { siteSettings } from "@/stores";
+import { checkPlatform } from "@/utils/helper";
+
+// 第三方解析专用无凭证实例，避免注入 MUSIC_U cookie 或触发 withCredentials CORS 限制
+const relayAxios = rawAxios.create({
+  timeout: 15000,
+  withCredentials: false,
+});
 
 
 /**
@@ -38,11 +46,8 @@ export const getSongLyricLegacy = async (id) => {
 export const getSongUrl = (id, level = "standard") => {
   return axios({
     method: "GET",
-    url: "https://api.vkeys.cn/v2/music/netease",
-/**    url: "https://mc.alger.fun/music_proxy/music",
-    url: "/music_proxy/music",
     url: "/song/url/v1",
- */   params: {
+    params: {
       id,
       level,
       timestamp: new Date().getTime(),
@@ -51,20 +56,48 @@ export const getSongUrl = (id, level = "standard") => {
 };
 
 /**
- * 网易云解灰(新)
+ * 网易云解灰(新) - 参考 musicdl_php_test2.php 多源接力 (gdstudio -> haitangw)
  * @param {number} id - 要替换播放链接的音乐ID
- * @param {string} source - 音乐源，默认为 "pyncmd
- * @returns {Promise} - 返回一个 Promise 对象，解析为音乐 URL
+ * @param {string} source - 音乐源，保留参数以兼容现有调用
+ * @returns {Promise} - 返回标准化结构 { code, data: { url, source } }
  */
 export const getMusicNumUrlNew = async (id, source = "pyncmd") => {
-  return axios({
-    method: "GET",
-    url: "/song/url/match",
-    params: {
-      id,
-      source,
-    },
-  })
+  const useSameOriginProxy =
+    !checkPlatform.electron() && import.meta.env["RENDERER_VITE_SITE_ROOT"] === "true";
+  const gdstudioBase = useSameOriginProxy ? "/api/gdstudio" : "https://music-api.gdstudio.xyz";
+  const haitangwBase = useSameOriginProxy ? "/api/haitangw" : "https://musicapi.haitangw.net";
+
+  const isValidHttpUrl = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
+
+  // 1. 主力源：gdstudio
+  try {
+    const res = await relayAxios.get(`${gdstudioBase}/api.php`, {
+      params: { types: "url", id, source: "netease", br: 999 },
+    });
+    const url = res?.data?.url;
+    if (isValidHttpUrl(url)) {
+      return { code: 200, data: { url, source: "gdstudio" } };
+    }
+  } catch (error) {
+    console.warn("gdstudio 解析失败，尝试回退 haitangw：", error?.message || error);
+  }
+
+  // 2. 备用源：haitangw (lossless -> exhigh)
+  for (const lv of ["lossless", "exhigh"]) {
+    try {
+      const res = await relayAxios.get(`${haitangwBase}/music/wy.php`, {
+        params: { id, level: lv, type: "json" },
+      });
+      const url = res?.data?.data?.url;
+      if (isValidHttpUrl(url)) {
+        return { code: 200, data: { url, source: `haitangw:${lv}` } };
+      }
+    } catch (error) {
+      console.warn(`haitangw (${lv}) 解析失败：`, error?.message || error);
+    }
+  }
+
+  return { code: 404, data: null };
 }
 
 /**
@@ -183,11 +216,9 @@ export const getSimiSong = (id) => {
  */
 export const getMetingSongDownload = async (id, source) => {
   const metingApi = {
-    "meting1": "https://music.cenguigui.cn/?type=url&id=",
     "meting2": "https://api.qijieya.cn/meting/?type=url&id=",
-    "meting3": "https://api.injahow.cn/meting/?type=url&id=",
     "meting4": "https://api.moeyao.cn/meting/?type=url&id="
   };
-  const url = metingApi[source] + id;
-  return url;
+  const baseUrl = metingApi[source];
+  return baseUrl ? baseUrl + id : "";
 }

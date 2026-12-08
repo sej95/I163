@@ -179,9 +179,7 @@ const sourceOptions = ref([
   { label: '默认源 (pyncmd)', value: 'pyncmd' },
   { label: '网易云音乐 (部分歌曲需登陆黑胶账号)', value: 'netease' },
   { label: 'GD音乐台', value: 'gd' },
-  { label: '岑鬼鬼音乐API (meting)', value: 'meting1' },
   { label: '祈杰音乐源 (meting)', value: 'meting2' },
-  { label: 'injahow(meting)', value: 'meting3' },
   { label: '云海花瑶(meting)', value: 'meting4' },
 ])
 
